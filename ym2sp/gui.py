@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 import webview
+from yandex_music import Client
+from yandex_music.exceptions import DeviceAuthError, NetworkError
 
 from . import __version__
 from .logs import log
@@ -52,6 +54,7 @@ class Api:
         self._cancel = threading.Event()
         self._spotify: SpotifyService | None = None
         self._last_progress = 0.0
+        self._yandex_login: int | None = None
 
     # --- события в JS ---
 
@@ -114,6 +117,41 @@ class Api:
             "spotify_user": self._spotify.display_name if self._spotify else None,
             "busy": bool(self._job and self._job.is_alive()),
         }
+
+    def login_yandex(self, attempt: int) -> dict:
+        # pywebview выполняет вызов в отдельном потоке. Отмена входа
+        # не должна прерывать загрузку библиотеки или перенос в Spotify.
+        self._yandex_login = attempt
+
+        def cancelled():
+            return self._yandex_login != attempt
+
+        def show_code(code):
+            if not cancelled():
+                self._emit("yandex_code", attempt=attempt, code=code.user_code,
+                           expires=code.expires_in)
+
+        try:
+            token = Client().device_auth(show_code, should_cancel=cancelled,
+                                         device_name="YandexMusic2Spotify")
+            if cancelled():
+                return {"ok": False}
+            return {"ok": True, "token": token.access_token}
+        except DeviceAuthError as exc:
+            if "access_denied" in str(exc):
+                return {"ok": False, "error": "Доступ отклонён. Можно начать вход заново."}
+            return {"ok": False, "error": "Код истёк или не принят. Запросите новый код."}
+        except NetworkError:
+            return {"ok": False, "error": "Нет связи с Яндексом. Проверьте сеть и отключите ВПН."}
+        except Exception:
+            # Ответ OAuth может содержать секреты.
+            return {"ok": False, "error": "Не удалось войти в Яндекс. Повторите попытку."}
+        finally:
+            self.cancel_yandex_login(attempt)
+
+    def cancel_yandex_login(self, attempt: int) -> None:
+        if self._yandex_login == attempt:
+            self._yandex_login = None
 
     def save_settings(self, data: dict) -> dict:
         creds = Credentials(**{k: str(data.get(k, "")).strip() for k in Credentials().to_dict() if k != "spotify_request_delay"})
@@ -221,7 +259,7 @@ class Api:
     # --- утилиты ---
 
     def open_url(self, url: str) -> dict:
-        if not url.startswith(("https://open.spotify.com/", "https://developer.spotify.com/",
+        if url != "https://ya.ru/device" and not url.startswith(("https://open.spotify.com/", "https://developer.spotify.com/",
                                "https://oauth.yandex.ru/", "https://music.yandex.ru/")):
             return {"ok": False}
         webbrowser.open(url)

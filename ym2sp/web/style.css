@@ -188,6 +188,18 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
 dialog form { display: flex; flex-direction: column; gap: 10px; }
+#yandex-confirm {
+  display: grid; gap: 10px; padding: 14px 16px; border: 2px solid var(--info);
+  border-radius: var(--radius); background: color-mix(in srgb, var(--info) 8%, var(--surface));
+}
+#yandex-confirm label { font-size: 16px; font-weight: 600; }
+#yandex-confirm p { margin: 0; font-size: 13px; }
+#yandex-code {
+  font: 700 30px/1.2 ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: .12em; text-align: center; -webkit-user-select: text; user-select: text;
+}
+#yandex-copy { background: var(--text); color: var(--surface); min-width: 134px; font-weight: 600; }
+#yandex-status:empty { display: none; }
 .howto { font-size: 12.5px; color: var(--muted); }
 .howto summary { cursor: pointer; color: var(--info); }
 .howto ol { padding-left: 18px; margin: 8px 0 0; }

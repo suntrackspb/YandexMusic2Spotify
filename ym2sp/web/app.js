@@ -160,6 +160,14 @@ function switchTab(name) {
 window.app = {
   onEvent(e) {
     switch (e.event) {
+      case "yandex_code":
+        if (loginAttempt !== e.attempt) break;
+        $("yandex-code").value = e.code;
+        $("yandex-confirm").hidden = false;
+        $("yandex-confirm").scrollIntoView({ block: "nearest" });
+        $("yandex-status").textContent = `Ждём подтверждения. Код действует ${e.expires} с.`;
+        call("open_url", "https://ya.ru/device");
+        break;
       case "log":
         log(e.message, e.level, e.time);
         break;
@@ -204,6 +212,58 @@ window.app = {
 };
 
 // ---------- настройки ----------
+
+let loginSequence = 0;
+let loginAttempt = null;
+
+function setLoginState(attempt, message) {
+  loginAttempt = attempt;
+  const pending = attempt !== null;
+  $("yandex-login").textContent = pending ? "Отменить вход" : "Войти через Яндекс";
+  $("settings-form").elements.yandex_token.readOnly = pending;
+  $("settings-form").querySelector('[type="submit"]').disabled = pending;
+  $("yandex-code").value = "";
+  $("yandex-confirm").hidden = true;
+  $("yandex-copy").textContent = "Скопировать";
+  $("yandex-status").textContent = message;
+}
+
+async function copyYandexCode() {
+  const field = $("yandex-code");
+  const attempt = loginAttempt;
+  if (!field.value || attempt === null) return;
+  field.focus();
+  field.select();
+  try {
+    await navigator.clipboard.writeText(field.value);
+  } catch {
+    if (loginAttempt !== attempt) return;
+    if (!document.execCommand("copy")) {
+      $("yandex-status").textContent = "Код выделен. Нажмите Ctrl+C или ⌘C, чтобы скопировать.";
+      return;
+    }
+  }
+  if (loginAttempt === attempt) $("yandex-copy").textContent = "Скопировано ✓";
+}
+
+function cancelLogin() {
+  if (loginAttempt !== null) call("cancel_yandex_login", loginAttempt);
+  setLoginState(null, "");
+}
+
+async function loginYandex() {
+  if (loginAttempt !== null) return cancelLogin();
+  const attempt = ++loginSequence;
+  setLoginState(attempt, "Получаем код…");
+  const result = await call("login_yandex", attempt);
+  if (attempt !== loginAttempt) return;
+  if (result.ok) {
+    $("settings-form").elements.yandex_token.value = result.token;
+    setLoginState(null, "Вход выполнен. Нажмите «Сохранить», чтобы запомнить токен.");
+  } else {
+    setLoginState(null, result.error || "Не удалось войти. Повторите попытку.");
+  }
+}
 
 function openSettings(creds) {
   const form = $("settings-form");
@@ -278,6 +338,10 @@ function bindUi() {
   $("filter-text").oninput = renderResults;
 
   $("btn-settings").onclick = async () => openSettings((await api().get_state()).credentials);
+  $("yandex-login").onclick = loginYandex;
+  $("yandex-copy").onclick = copyYandexCode;
+  $("yandex-code").onclick = (event) => event.target.select();
+  $("settings-dialog").onclose = cancelLogin;
   $("settings-form").onsubmit = saveSettings;
   $("settings-cancel").onclick = () => $("settings-dialog").close();
   $("show-secrets").onchange = (e) => {
@@ -308,7 +372,7 @@ window.addEventListener("pywebviewready", async () => {
 
   const c = s.credentials;
   if (!c.yandex_token || !c.spotify_client_id || !c.spotify_client_secret) {
-    log("Заполните токены в «Настройках»", "warn");
+    log("Настройте Яндекс Музыку и Spotify в «Настройках»", "warn");
     openSettings(c);
   }
 });

@@ -134,18 +134,22 @@
     <h2>Настройки</h2>
 
     <h3>Яндекс Музыка</h3>
-    <label class="field">Токен
-      <input type="password" name="yandex_token" autocomplete="off">
+    <div class="row">
+      <button type="button" class="secondary" id="yandex-login">Войти через Яндекс</button>
+    </div>
+    <div id="yandex-confirm" hidden>
+      <label for="yandex-code">Код для входа в Яндекс</label>
+      <div class="row">
+        <input type="text" id="yandex-code" readonly autocomplete="off" spellcheck="false">
+        <button type="button" id="yandex-copy" class="secondary" aria-live="polite">Скопировать</button>
+      </div>
+      <p>Введите код на <a href="#" data-open="https://ya.ru/device">ya.ru/device</a> и подтвердите доступ.
+        Никому не сообщайте код.</p>
+    </div>
+    <p class="hint" id="yandex-status" role="status"></p>
+    <label class="field">Токен Яндекс Музыки
+      <input type="password" name="yandex_token" autocomplete="off" placeholder="Заполнится после входа или вставьте вручную">
     </label>
-    <details class="howto">
-      <summary>Как получить токен</summary>
-      <ol>
-        <li>Откройте DevTools (F12), вкладка Network, включите Preserve log.</li>
-        <li>Перейдите по <a href="#" data-open="https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d">ссылке авторизации</a>.</li>
-        <li>В фильтре запросов введите <code>auth?</code> и найдите запрос <code>auth?external-domain=music.yandex.ru…</code></li>
-        <li>В заголовке <code>X-Retpath-Y</code> скопируйте значение <code>access_token=</code>.</li>
-      </ol>
-    </details>
 
     <h3>Spotify</h3>
     <label class="field">Client ID
